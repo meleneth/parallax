@@ -40,4 +40,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Run `feral coverage` for native GCC/gcovr HTML and Cobertura reports in the desktop-coverage build.
 <!-- feral:entry:6d6f64756c653a636c616e672d666f726d6174 -->
 - Run `feral format` to rewrite first-party sources or `feral format-check` to verify them.
+<!-- feral:entry:6d6f64756c653a636c616e672d74696479 -->
+- Run `feral lint` for compilation-database-based first-party analysis.
 <!-- feral:capabilities:end -->

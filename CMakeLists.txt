@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(parallax LANGUAGES CXX)
+include(cmake/FeralLint.cmake)
 include(cmake/FeralFormat.cmake)
 include(cmake/FeralCoverage.cmake)
 include(cmake/FeralQuality.cmake)
