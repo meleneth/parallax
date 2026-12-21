@@ -11,6 +11,7 @@
 #include <array>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -108,7 +109,7 @@ std::vector<std::uint8_t> panels(std::array<std::uint8_t,3> base,std::array<std:
           bolt?205U:static_cast<unsigned>(base[channel])*(checker?100U:78U)/100U;
         pixels[offset+channel]=static_cast<std::uint8_t>(color);
       }
-      pixels[offset+3U]=255U;
+      pixels[offset+3U]=rail?180U:0U;
     }
   }
   return pixels;
@@ -151,7 +152,7 @@ int gallery(Options settings) {
   host.open();
   const auto shader_folder=std::filesystem::path(PARALLAX_SHADER_DIRECTORY);
   const auto vertex_shader=load_spirv(shader_folder/"mesh.vert.spv");
-  const auto fragment_shader=load_spirv(shader_folder/"mesh.frag.spv");
+  const auto fragment_shader=load_spirv(shader_folder/(settings.hdr?"mesh_hdr.frag.spv":"mesh.frag.spv"));
   const auto composite_vert=settings.hdr?load_spirv(shader_folder/"composite.vert.spv"):std::vector<std::uint32_t>{};
   const auto composite_frag=settings.hdr?load_spirv(shader_folder/"composite.frag.spv"):std::vector<std::uint32_t>{};
   const auto bloom_frag=settings.hdr?load_spirv(shader_folder/"bloom.frag.spv"):std::vector<std::uint32_t>{};
@@ -162,9 +163,14 @@ int gallery(Options settings) {
   const auto blue_pixels=panels({65,112,163},{33,222,244});
   const auto orange_pixels=panels({178,80,35},{254,204,66});
   const auto steel_pixels=panels({108,122,144},{190,236,250});
-  const auto blue=renderer.upload_texture({texture_side,texture_side,blue_pixels});
-  const auto orange=renderer.upload_texture({texture_side,texture_side,orange_pixels});
-  const auto steel=renderer.upload_texture({texture_side,texture_side,steel_pixels});
+  const auto material=[&](const std::vector<std::uint8_t>& pixels,float roughness,float metal) {
+    const parallax::TextureData base{texture_side,texture_side,pixels};
+    const auto maps=parallax::derive_material_maps(base,roughness,metal,.5F);
+    return renderer.upload_material({base,{texture_side,texture_side,maps.surface},{texture_side,texture_side,maps.normal}});
+  };
+  const auto blue=material(blue_pixels,.32F,.65F);
+  const auto orange=material(orange_pixels,.64F,.15F);
+  const auto steel=material(steel_pixels,.23F,.94F);
   std::cout<<"Parallax GPU: "<<renderer.device_name()<<"\n";
   title(host.window,settings,renderer.device_name());
   bool running=true;
@@ -211,7 +217,11 @@ int gallery(Options settings) {
       {mesh,steel,body*parallax::translation({1.47F,0,-.23F})*parallax::scaling({.35F,.45F,.67F})}
     }};
     if(settings.reverse) std::ranges::reverse(draws);
-    const parallax::Frame frame{{view,projection},draws};
+    const std::array lights{parallax::PointLight{{std::cos(time)*2.8F,1.1F,std::sin(time)*2.8F+2.0F},{.10F,.55F,1.0F},10.0F,6.0F}};
+    parallax::SceneLighting lighting;
+    lighting.eye={4.3F,3.1F,7.5F};lighting.view_direction=lighting.eye;
+    lighting.orthographic=!settings.perspective;lighting.points=lights;
+    const parallax::Frame frame{{view,projection},draws,{.025F,.035F,.065F,1.0F},lighting};
     const auto result=renderer.render(frame,static_cast<std::uint32_t>(width),static_cast<std::uint32_t>(height));
     if(result==parallax::FrameResult::Presented) {
       if(settings.frames!=0U && ++presented>=settings.frames) running=false;

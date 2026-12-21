@@ -11,10 +11,11 @@ MeshPipeline::~MeshPipeline() {
   if(vertex_shader) vkDestroyShaderModule(gpu.device,vertex_shader,nullptr);
   if(fragment_shader) vkDestroyShaderModule(gpu.device,fragment_shader,nullptr);
 }
-void MeshPipeline::init(VkDescriptorSetLayout texture_layout,const RendererConfig& config) {
+void MeshPipeline::init(VkDescriptorSetLayout texture_layout,VkDescriptorSetLayout light_layout,const RendererConfig& config) {
   VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT,0U,static_cast<std::uint32_t>(sizeof(Push))};
   auto pipe=structure<VkPipelineLayoutCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO);
-  pipe.setLayoutCount=1;pipe.pSetLayouts=&texture_layout;pipe.pushConstantRangeCount=1;pipe.pPushConstantRanges=&range;
+  const std::array layouts{texture_layout,light_layout};
+  pipe.setLayoutCount=2;pipe.pSetLayouts=layouts.data();pipe.pushConstantRangeCount=1;pipe.pPushConstantRanges=&range;
   check(vkCreatePipelineLayout(gpu.device,&pipe,nullptr,&pipeline_layout),"create pipeline layout");
   vertex_shader=create_shader(config.vertex_shader);
   fragment_shader=create_shader(config.fragment_shader);

@@ -7,7 +7,9 @@ function(parallax_configure_renderer target)
     "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/frame.cpp"
     "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/hdr.cpp"
     "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/batch.cpp"
-    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/math.cpp")
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/math.cpp"
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/materials.cpp"
+    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/parallax_renderer/lighting.cpp")
   target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../include")
   target_compile_features(${target} PUBLIC cxx_std_20)
   add_library(parallax::renderer ALIAS ${target})

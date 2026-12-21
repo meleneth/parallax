@@ -94,3 +94,29 @@ TEST_CASE("batch layers reject invalid capacity without a device") {
   REQUIRE_THROWS_AS(parallax::BatchLayer({}, {}, 0),std::invalid_argument);
   REQUIRE_NOTHROW(parallax::BatchLayer({}, {}, 12));
 }
+
+TEST_CASE("Material maps are deterministic, bounded and accept optional authored channels") {
+  const std::array<std::uint8_t,8> rgba{10,20,30,0,220,200,180,0};
+  const parallax::TextureData base{2,1,rgba};
+  const auto maps=parallax::derive_material_maps(base,.4F,.8F,.6F);
+  const auto again=parallax::derive_material_maps(base,.4F,.8F,.6F);
+  REQUIRE(maps.surface==again.surface);
+  REQUIRE(maps.normal==again.normal);
+  REQUIRE(maps.normal.size()==rgba.size());
+  REQUIRE(maps.normal[0]<128U);
+  REQUIRE(maps.normal[2]>128U);
+  REQUIRE_NOTHROW(parallax::validate_material({base,{2,1,maps.surface},{2,1,maps.normal}}));
+  REQUIRE_THROWS_AS(parallax::validate_material({base,{1,1,{}},{}}),std::invalid_argument);
+  REQUIRE_THROWS_AS(parallax::derive_material_maps(base,-1,.8F,.2F),std::invalid_argument);
+}
+TEST_CASE("Lighting validates the bounded per-frame point light budget") {
+  parallax::SceneLighting lighting;
+  REQUIRE_NOTHROW(parallax::validate_lighting(lighting));
+  std::array<parallax::PointLight,parallax::max_point_lights+1U> points{};
+  lighting.points=points;
+  REQUIRE_THROWS_AS(parallax::validate_lighting(lighting),std::invalid_argument);
+  lighting.points=std::span{points}.first(1);
+  REQUIRE_NOTHROW(parallax::validate_lighting(lighting));
+  points[0].radius=0;
+  REQUIRE_THROWS_AS(parallax::validate_lighting(lighting),std::invalid_argument);
+}

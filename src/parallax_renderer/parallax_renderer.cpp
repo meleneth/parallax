@@ -5,10 +5,11 @@ namespace parallax {
 struct Renderer::Impl {
   detail::Device gpu;
   detail::Resources resources{gpu};
+  detail::LightingBuffer lighting{gpu};
   detail::MeshPipeline pipeline{gpu};
   detail::HdrTarget hdr{gpu};
   detail::Swapchain swapchain{gpu,pipeline,hdr};
-  detail::FrameSubmission frame{gpu,resources,pipeline,swapchain};
+  detail::FrameSubmission frame{gpu,resources,pipeline,swapchain,lighting};
 
   // Member destruction runs in reverse dependency order after the GPU is idle.
   // This is also used if a partially initialized constructor throws.
@@ -18,7 +19,8 @@ struct Renderer::Impl {
   void init(const RendererConfig& config) {
     gpu.init(config.instance,config.surface);
     resources.init();
-    pipeline.init(resources.layout(),config);
+    lighting.init();
+    pipeline.init(resources.layout(),lighting.layout,config);
     hdr.init(config.postprocess);
     swapchain.init();
     frame.init();
@@ -29,6 +31,7 @@ Renderer::Renderer(const RendererConfig& config):impl_(std::make_unique<Impl>())
 Renderer::~Renderer()=default;
 MeshHandle Renderer::upload_mesh(MeshData data) {return impl_->resources.upload(data);}
 TextureHandle Renderer::upload_texture(TextureData data) {return impl_->resources.upload(data);}
+TextureHandle Renderer::upload_material(MaterialData data) {return impl_->resources.upload(data);}
 void Renderer::release(MeshHandle handle) {impl_->resources.release(handle);}
 void Renderer::release(TextureHandle handle) {impl_->resources.release(handle);}
 FrameResult Renderer::render(const Frame& frame,std::uint32_t width,std::uint32_t height) {

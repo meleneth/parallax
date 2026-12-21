@@ -16,13 +16,14 @@ Resources::~Resources() {
 }
 
 void Resources::init() {
-  VkDescriptorSetLayoutBinding binding{};
-  binding.binding=0;binding.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-  binding.descriptorCount=1;binding.stageFlags=VK_SHADER_STAGE_FRAGMENT_BIT;
+  const std::array<VkDescriptorSetLayoutBinding,3> bindings{{
+    {0,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
+    {1,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr},
+    {2,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,1,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr}}};
   auto layout=structure<VkDescriptorSetLayoutCreateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
-  layout.bindingCount=1;layout.pBindings=&binding;
+  layout.bindingCount=3;layout.pBindings=bindings.data();
   check(vkCreateDescriptorSetLayout(gpu.device,&layout,nullptr,&texture_layout),"create texture layout");
-  VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,256U};
+  VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,768U};
   auto pool=structure<VkDescriptorPoolCreateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO);
   pool.flags=VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT;pool.maxSets=256;pool.poolSizeCount=1;pool.pPoolSizes=&size;
   check(vkCreateDescriptorPool(gpu.device,&pool,nullptr,&descriptors),"create texture descriptor pool");
@@ -40,7 +41,7 @@ void Resources::destroy(Mesh& mesh) noexcept {
 
 void Resources::destroy(Texture& texture) noexcept {
   if(texture.descriptor) (void)vkFreeDescriptorSets(gpu.device,descriptors,1,&texture.descriptor);
-  texture.descriptor=VK_NULL_HANDLE;gpu.destroy(texture.image);
+  texture.descriptor=VK_NULL_HANDLE;gpu.destroy(texture.image);gpu.destroy(texture.surface);gpu.destroy(texture.normal);
 }
 
 Buffer Resources::stage(std::span<const std::byte> bytes) {
@@ -88,44 +89,61 @@ MeshHandle Resources::upload(MeshData data) {
   return {static_cast<std::uint32_t>(meshes.size())};
 }
 
-TextureHandle Resources::upload(TextureData data) {
+Image Resources::upload_image(TextureData data,VkFormat format) {
   validate_texture(data);
   if(data.width>gpu.properties.limits.maxImageDimension2D || data.height>gpu.properties.limits.maxImageDimension2D)
     throw std::invalid_argument("texture exceeds device dimensions");
-  if(textures.size()>=std::numeric_limits<std::uint32_t>::max()) throw std::runtime_error("texture handle space exhausted");
   auto staging=stage(std::as_bytes(data.rgba));
-  Texture texture{};
+  Image result{};
   try {
-    texture.image=gpu.make_image({data.width,data.height},VK_FORMAT_R8G8B8A8_SRGB,
+    result=gpu.make_image({data.width,data.height},format,
       VK_IMAGE_USAGE_TRANSFER_DST_BIT|VK_IMAGE_USAGE_SAMPLED_BIT,VK_IMAGE_ASPECT_COLOR_BIT);
     gpu.immediate([&](VkCommandBuffer upload){
       auto barrier=structure<VkImageMemoryBarrier>(VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER);
       barrier.oldLayout=VK_IMAGE_LAYOUT_UNDEFINED;barrier.newLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
       barrier.srcQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;barrier.dstQueueFamilyIndex=VK_QUEUE_FAMILY_IGNORED;
-      barrier.image=texture.image.handle;barrier.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
+      barrier.image=result.handle;barrier.subresourceRange={VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1};
       barrier.dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;
       vkCmdPipelineBarrier(upload,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,
         0,0,nullptr,0,nullptr,1,&barrier);
       VkBufferImageCopy copy{};
       copy.imageSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
       copy.imageExtent={data.width,data.height,1};
-      vkCmdCopyBufferToImage(upload,staging.handle,texture.image.handle,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+      vkCmdCopyBufferToImage(upload,staging.handle,result.handle,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
       barrier.oldLayout=VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;barrier.newLayout=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
       barrier.srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT;barrier.dstAccessMask=VK_ACCESS_SHADER_READ_BIT;
       vkCmdPipelineBarrier(upload,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
         0,0,nullptr,0,nullptr,1,&barrier);
     });
+  } catch(...) {gpu.destroy(staging);gpu.destroy(result);throw;}
+  gpu.destroy(staging);return result;
+}
+TextureHandle Resources::upload(TextureData data) {return upload(MaterialData{data,{},{}});}
+TextureHandle Resources::upload(MaterialData data) {
+  validate_material(data);
+  if(textures.size()>=std::numeric_limits<std::uint32_t>::max()) throw std::runtime_error("texture handle space exhausted");
+  constexpr std::array<std::uint8_t,4> surface_default{140,0,255,255},normal_default{128,128,255,255};
+  Texture texture{};
+  try {
+    texture.image=upload_image(data.base,VK_FORMAT_R8G8B8A8_SRGB);
+    texture.surface=upload_image(data.surface.rgba.empty()?TextureData{1,1,surface_default}:data.surface,VK_FORMAT_R8G8B8A8_UNORM);
+    texture.normal=upload_image(data.normal.rgba.empty()?TextureData{1,1,normal_default}:data.normal,VK_FORMAT_R8G8B8A8_UNORM);
     auto alloc=structure<VkDescriptorSetAllocateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO);
     alloc.descriptorPool=descriptors;alloc.descriptorSetCount=1;alloc.pSetLayouts=&texture_layout;
-    check(vkAllocateDescriptorSets(gpu.device,&alloc,&texture.descriptor),"allocate texture descriptor");
-    VkDescriptorImageInfo image_info{sampler,texture.image.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    auto write=structure<VkWriteDescriptorSet>(VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
-    write.dstSet=texture.descriptor;write.dstBinding=0;write.descriptorCount=1;
-    write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&image_info;
-    vkUpdateDescriptorSets(gpu.device,1,&write,0,nullptr);
+    check(vkAllocateDescriptorSets(gpu.device,&alloc,&texture.descriptor),"allocate material descriptor");
+    const std::array<VkDescriptorImageInfo,3> infos{{
+      {sampler,texture.image.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+      {sampler,texture.surface.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL},
+      {sampler,texture.normal.view,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}}};
+    std::array<VkWriteDescriptorSet,3> writes{};
+    for(std::uint32_t i=0;i<3U;++i) {
+      auto& write=writes[i];write=structure<VkWriteDescriptorSet>(VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET);
+      write.dstSet=texture.descriptor;write.dstBinding=i;write.descriptorCount=1;
+      write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&infos[i];
+    }
+    vkUpdateDescriptorSets(gpu.device,3,writes.data(),0,nullptr);
     textures.push_back(texture);
-  } catch(...) {gpu.destroy(staging);destroy(texture);throw;}
-  gpu.destroy(staging);
+  } catch(...) {destroy(texture);throw;}
   return {static_cast<std::uint32_t>(textures.size())};
 }
 

@@ -4,9 +4,11 @@
 
 #include <array>
 #include <cstdint>
+#include <cstddef>
 #include <memory>
 #include <functional>
 #include <span>
+#include <vector>
 
 namespace parallax {
 
@@ -46,6 +48,18 @@ struct TextureData {
   // Tightly packed, top-left origin, sRGB RGBA8.
   std::span<const std::uint8_t> rgba;
 };
+// Base RGB is sRGB; alpha is emissive intensity for opaque HDR materials.
+// Surface RGB is linear roughness, metallic, ambient occlusion. Normal RGB
+// is linear tangent-space XYZ encoded in [0,255]. Empty maps use defaults.
+struct MaterialData {
+  TextureData base;
+  TextureData surface{};
+  TextureData normal{};
+};
+struct MaterialMaps {std::vector<std::uint8_t> surface,normal;};
+void validate_material(const MaterialData& material);
+// Explicit opt-in fallback for legacy color-only assets, not authored normals.
+[[nodiscard]] MaterialMaps derive_material_maps(TextureData base,float roughness,float metallic,float relief);
 void validate_mesh(MeshData mesh);
 void validate_texture(TextureData texture);
 
@@ -56,10 +70,29 @@ struct Draw {
   TextureHandle texture;
   Mat4 transform{Mat4::identity()};
 };
+inline constexpr std::size_t max_point_lights=16;
+struct PointLight {
+  Vec3 position{};
+  Vec3 color{1,1,1}; // linear RGB
+  float intensity{1}, radius{1};
+};
+struct SceneLighting {
+  Vec3 key_direction{-.48F,.68F,.55F};
+  Vec3 key_color{1.0F,.91F,.80F};
+  float key_intensity{3.0F};
+  Vec3 ambient_color{.25F,.32F,.45F};
+  float ambient_intensity{.7F};
+  Vec3 eye{0,0,10};
+  Vec3 view_direction{0,0,1}; // surface-to-camera, for orthographic views
+  bool orthographic{true};
+  std::span<const PointLight> points{};
+};
+void validate_lighting(const SceneLighting& lighting);
 struct Frame {
   Camera camera;
   std::span<const Draw> draws;
   std::array<float,4> clear{.025F,.035F,.065F,1.0F};
+  SceneLighting lighting{};
 };
 enum class FrameResult { Presented, Deferred };
 
@@ -105,6 +138,7 @@ public:
 
   [[nodiscard]] MeshHandle upload_mesh(MeshData mesh);
   [[nodiscard]] TextureHandle upload_texture(TextureData texture);
+  [[nodiscard]] TextureHandle upload_material(MaterialData material);
   void release(MeshHandle mesh);
   void release(TextureHandle texture);
   // Pixel dimensions from the host. Zero dimensions defer presentation.

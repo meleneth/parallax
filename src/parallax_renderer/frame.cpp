@@ -29,6 +29,7 @@ FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::
   if(presenter.recreate || width!=presenter.requested.width || height!=presenter.requested.height)
     if(!presenter.rebuild(width,height)) return FrameResult::Deferred;
   check(vkWaitForFences(gpu.device,1,&frame_fence,VK_TRUE,timeout),"wait for frame");
+  lighting.update(frame.lighting);
   if(layers.prepare) layers.prepare({gpu.physical,gpu.device,presenter.scene_pass(),presenter.render_pass,presenter.extent,presenter.generation});
   std::uint32_t index{};
   const auto acquisition=vkAcquireNextImageKHR(gpu.device,presenter.swapchain,timeout,acquired,VK_NULL_HANDLE,&index);
@@ -51,6 +52,7 @@ FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::
   if(layers.background) layers.background(command);
   vkCmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,presenter.pipeline);
   vkCmdSetViewport(command,0,1,&viewport);vkCmdSetScissor(command,0,1,&scissor);
+  vkCmdBindDescriptorSets(command,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline_builder.layout(),1,1,&lighting.descriptor,0,nullptr);
   const Mat4 vp=frame.camera.view_projection();
   const VkDeviceSize offset=0;
   for(const auto& draw:frame.draws) {

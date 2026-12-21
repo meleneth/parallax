@@ -27,7 +27,7 @@ struct Mesh {
   std::uint32_t count{};
 };
 struct Texture {
-  Image image;
+  Image image,surface,normal;
   VkDescriptorSet descriptor{};
 };
 struct Push {
@@ -75,6 +75,7 @@ struct Resources {
   void init();
   [[nodiscard]] MeshHandle upload(MeshData data);
   [[nodiscard]] TextureHandle upload(TextureData data);
+  [[nodiscard]] TextureHandle upload(MaterialData data);
   void release(MeshHandle handle);
   void release(TextureHandle handle);
   [[nodiscard]] Mesh& mesh_for(MeshHandle handle);
@@ -87,6 +88,7 @@ private:
   VkSampler sampler{};
   std::vector<Mesh> meshes;
   std::vector<Texture> textures;
+  [[nodiscard]] Image upload_image(TextureData data,VkFormat format);
   [[nodiscard]] Buffer stage(std::span<const std::byte> bytes);
   [[nodiscard]] Buffer upload_buffer(std::span<const std::byte> bytes,VkBufferUsageFlags usage,VkAccessFlags access);
   void destroy(Mesh& mesh) noexcept;
@@ -100,7 +102,7 @@ struct MeshPipeline {
   ~MeshPipeline();
   MeshPipeline(const MeshPipeline&)=delete;
   MeshPipeline& operator=(const MeshPipeline&)=delete;
-  void init(VkDescriptorSetLayout texture_layout,const RendererConfig& config);
+  void init(VkDescriptorSetLayout texture_layout,VkDescriptorSetLayout light_layout,const RendererConfig& config);
   [[nodiscard]] VkPipeline build(VkRenderPass render_pass);
   [[nodiscard]] VkPipelineLayout layout() const noexcept {return pipeline_layout;}
 private:
@@ -176,10 +178,26 @@ private:
   void create_render_pass();
 };
 
+// Frame-scoped lighting buffer, written only after the previous fence.
+struct LightingBuffer {
+  explicit LightingBuffer(Device& owner):gpu(owner) {}
+  ~LightingBuffer();
+  LightingBuffer(const LightingBuffer&)=delete;
+  LightingBuffer& operator=(const LightingBuffer&)=delete;
+  void init();
+  void update(const SceneLighting& lighting);
+  VkDescriptorSetLayout layout{};
+  VkDescriptorSet descriptor{};
+private:
+  Device& gpu;
+  VkDescriptorPool pool{};
+  Buffer buffer;
+};
+
 // Frame recording and synchronization, with no GPU allocation per draw.
 struct FrameSubmission {
-  FrameSubmission(Device& owner,Resources& store,MeshPipeline& builder,Swapchain& output)
-    :gpu(owner),resources(store),pipeline_builder(builder),presenter(output) {}
+  FrameSubmission(Device& owner,Resources& store,MeshPipeline& builder,Swapchain& output,LightingBuffer& lights)
+    :gpu(owner),resources(store),pipeline_builder(builder),presenter(output),lighting(lights) {}
   ~FrameSubmission();
   FrameSubmission(const FrameSubmission&)=delete;
   FrameSubmission& operator=(const FrameSubmission&)=delete;
@@ -190,6 +208,7 @@ private:
   Resources& resources;
   MeshPipeline& pipeline_builder;
   Swapchain& presenter;
+  LightingBuffer& lighting;
   VkCommandBuffer command{};
   VkFence frame_fence{};
   VkSemaphore acquired{};

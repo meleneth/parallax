@@ -173,8 +173,7 @@ the native device and compatible render passes during prepare. The renderer
 owns all frame scheduling; callbacks must not submit, acquire, present, or end
 render passes. Destroy custom resources before destroying the renderer, and
 call `wait_idle()` before shutdown. Incremented target generation identifies
-resize/recreation. The standard HDR mesh shader interprets RGBA8 alpha as an
-emissive mask for opaque materials; it is intended for an orthographic +Z view.
+resize/recreation. The standard HDR mesh shader interprets RGBA8 alpha as an emissive mask for opaque materials and supports orthographic and perspective views using the frame lighting contract.
 
 The `parallax/batch_layer.hpp` API owns streamed XY vertices, shader pipelines, material storage, additive effects and procedural quad pushes for mixed 2D/3D clients. Games supply shader binaries and CPU batches; no game needs to own a device or submit Vulkan commands.
 
@@ -241,3 +240,33 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 <!-- feral:entry:76756c6b616e3a706172616c6c61785f72656e6465726572 -->
 - Vulkan 1.2 SDK and offline GLSL compilation for `parallax_renderer`; Debian build policy includes the loader, shader compiler and software driver.
 <!-- feral:capabilities:end -->
+
+
+## Materials and lighting
+
+`Renderer::upload_material` accepts an sRGB base-color/emission RGBA8 map,
+a linear RGB surface map (roughness, metallic, ambient occlusion) and a linear
+tangent-space normal map. Missing surface and normal maps receive neutral
+defaults; `upload_texture` remains compatible with original shaders. The HDR mesh
+shader uses GGX microfacet distribution, Schlick Fresnel, Smith-style visibility,
+energy-aware diffuse shading, derivative tangent frames and bounded emission.
+A procedural studio reflection environment gives metal visible broad and narrow
+highlights without a cubemap dependency. It is an analytic approximation, not
+true image-based lighting; the AO map is not screen-space ambient occlusion.
+
+`derive_material_maps` is an explicit deterministic fallback for color-only
+legacy assets; it derives conservative relief, roughness variation and cavity
+attenuation from luminance. It is not a replacement for authored normal or
+material maps. Consumers choose roughness, metallic and relief strength.
+
+`Frame::lighting` carries world-space key and ambient illumination, perspective
+eye or orthographic view direction, and up to 16 bounded-radius colored point
+lights. A single uniform buffer is updated after the frame fence, with no
+per-light allocations. Consumers select lights from their render snapshots;
+Parallax neither owns gameplay events nor advances simulation time.
+
+The gallery's `--hdr` mode demonstrates painted, rough and polished materials
+alongside a moving point light. `--inspect` freezes the light and models,
+`--perspective` switches camera type, and `--reverse` checks depth ordering.
+The direct path remains a baseline. Shadows, measured HDRI/cubemap lighting,
+mipmapped material textures and screen-space AO are future work.
