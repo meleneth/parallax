@@ -42,4 +42,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Run `feral format` to rewrite first-party sources or `feral format-check` to verify them.
 <!-- feral:entry:6d6f64756c653a636c616e672d74696479 -->
 - Run `feral lint` for compilation-database-based first-party analysis.
+<!-- feral:entry:646f636b6572 -->
+- Build and test in Docker with `docker build -t project .`.
 <!-- feral:capabilities:end -->
