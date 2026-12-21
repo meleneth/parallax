@@ -16,18 +16,7 @@ fi
 [[ "$(git ls-files)" == $'README.md\nbootstrap.sh' ]] ||
   die "Expected only the initial README and bootstrap script; refusing to merge into a developed project."
 
-if [[ -n "${FERAL_HOME:-}" ]]; then
-  FERAL_HOME="$(cd -- "$FERAL_HOME" && pwd -P)"
-  [[ -f "$FERAL_HOME/Gemfile" && -f "$FERAL_HOME/exe/feral" ]] ||
-    die "FERAL_HOME must point to a Feral source checkout."
-  command -v bundle >/dev/null || die "Bundler is required."
-  feral() (
-    export BUNDLE_GEMFILE="$FERAL_HOME/Gemfile"
-    bundle exec ruby -I"$FERAL_HOME/lib" "$FERAL_HOME/exe/feral" "$@"
-  )
-else
-  command -v feral >/dev/null || die "Install Feral or set FERAL_HOME."
-fi
+command -v feral >/dev/null || die "Install Feral using its native gem installer."
 
 # Preserve the checkout's configured identity even if it is repository-local.
 export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-$(git config user.name)}"
@@ -61,6 +50,7 @@ cd "$generated"
 feral library parallax_renderer
 feral link parallax parallax_renderer
 feral use sdl3 --target parallax
+feral use vulkan --target parallax_renderer
 feral use catch2
 
 # Exercise the cooked asset contract in the gallery only.

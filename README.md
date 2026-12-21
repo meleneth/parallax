@@ -82,8 +82,7 @@ DSL before the rendering contract is established.
 ## Bootstrap
 
 This repository initially contains only this README and `bootstrap.sh`. From a
-clean checkout of `main`, with Feral installed or `FERAL_HOME` pointing to its
-source checkout:
+clean checkout of `main`, with Feral installed using its native gem installer:
 
 ```bash
 bash bootstrap.sh
@@ -97,11 +96,14 @@ renderer library and gallery scaffold, and merges the generated histories into t
 checkout without replacing this design document. Feral records its capabilities
 and commits each logical operation. Nothing is pushed automatically.
 
-The scaffold is intentionally not a working Vulkan renderer yet. Vulkan SDK
-discovery, offline shader compilation, a real SDL3 gallery loop and the renderer
-API will be implemented in the first rendering milestone; those are not invented
-Feral modules. The sample asset pipeline is a gallery fixture, not a required
-runtime dependency for renderer consumers.
+The scaffold is intentionally not a working Vulkan renderer yet. Feral's Vulkan
+module provisions Vulkan 1.2 discovery, offline shader compilation and matching
+Debian build-container/CI packages. For a checkout bootstrapped before the Vulkan
+module existed, upgrade Feral and run `feral use vulkan --target parallax_renderer`.
+This is a generator-owned migration, not a manual CMake/Docker/CI patch.
+The gallery loop and renderer API are authored in the first rendering milestone.
+The sample asset pipeline is a gallery fixture, not a required runtime dependency
+for renderer consumers.
 
 Ordinary builds use native CMake and do not require Feral.
 
