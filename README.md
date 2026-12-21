@@ -32,4 +32,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Manyfold cooks `assets/fixtures/` and embeds the bundle in `parallax`. Native Linux/Android only.
 <!-- feral:entry:74726163793a706172616c6c61785f72656e6465726572 -->
 - Tracy v0.13.1 for `parallax_renderer`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
+<!-- feral:entry:74726163793a706172616c6c6178 -->
+- Tracy v0.13.1 for `parallax`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
 <!-- feral:capabilities:end -->
