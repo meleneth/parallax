@@ -38,4 +38,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Strict compiler warnings, clang-tidy and isolated sanitizer profiles (`desktop-asan`, `desktop-ubsan`, `desktop-tsan`, `desktop-lint`).
 <!-- feral:entry:6d6f64756c653a636f766572616765 -->
 - Run `feral coverage` for native GCC/gcovr HTML and Cobertura reports in the desktop-coverage build.
+<!-- feral:entry:6d6f64756c653a636c616e672d666f726d6174 -->
+- Run `feral format` to rewrite first-party sources or `feral format-check` to verify them.
 <!-- feral:capabilities:end -->
