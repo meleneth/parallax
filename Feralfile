@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "name": "parallax",
+  "language": "cpp",
+  "configurations": [
+    "debug",
+    "release",
+    "desktop",
+    "desktop-asan",
+    "desktop-ubsan",
+    "desktop-tsan",
+    "desktop-lint",
+    "desktop-coverage",
+    "desktop-tracy",
+    "browser",
+    "android"
+  ],
+  "default_configuration": "debug",
+  "dependencies": {
+    "manager": "cmake",
+    "manifest": "CMakeLists.txt",
+    "mechanisms": [
+      "FetchContent",
+      "find_package"
+    ]
+  },
+  "build": {
+    "system": "cmake",
+    "root": "build",
+    "partition": [
+      "platform",
+      "configuration"
+    ],
+    "sources": "src",
+    "headers": "include",
+    "tests": "tests",
+    "library_convention": "static",
+    "object_layout": "cmake-managed",
+    "generated_content": "content",
+    "generators": "tools"
+  }
+}
