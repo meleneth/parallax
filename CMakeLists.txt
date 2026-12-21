@@ -16,3 +16,4 @@ add_library(parallax_renderer STATIC src/parallax_renderer/parallax_renderer.cpp
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(parallax_renderer PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
+target_link_libraries(parallax PRIVATE parallax_renderer)
