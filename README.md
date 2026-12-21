@@ -22,4 +22,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Static library `parallax_renderer`; implementation in `src/parallax_renderer/`. Link with `feral link TARGET parallax_renderer`.
 <!-- feral:entry:6c696e6b3a706172616c6c61783a706172616c6c61785f72656e6465726572 -->
 - `parallax` privately links `parallax_renderer`.
+<!-- feral:entry:7573653a73646c333a706172616c6c6178 -->
+- Recipe `sdl3` (`release-3.4.0`) links `SDL3::SDL3` to `parallax`.
 <!-- feral:capabilities:end -->
