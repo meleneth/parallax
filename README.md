@@ -26,4 +26,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Recipe `sdl3` (`release-3.4.0`) links `SDL3::SDL3` to `parallax`.
 <!-- feral:entry:636174636832 -->
 - Catch2 v3.5.2; run `feral test` or CTest. Tests live in `tests/`.
+<!-- feral:entry:7573653a6d616e79666f6c64 -->
+- Recipe `manyfold` (`c1ead808f74c7180ff69e959b85bfe284a98d231`) provides build-time functions.
 <!-- feral:capabilities:end -->
