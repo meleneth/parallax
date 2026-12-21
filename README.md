@@ -153,4 +153,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Build and test in Docker with `docker build -t project .`.
 <!-- feral:entry:6769746c6162 -->
 - GitLab CI runs debug, release, sanitizer and clang-tidy jobs. No GitHub Actions.
+<!-- feral:entry:76756c6b616e3a706172616c6c61785f72656e6465726572 -->
+- Vulkan 1.2 SDK and offline GLSL compilation for `parallax_renderer`; Debian build policy includes the loader, shader compiler and software driver.
 <!-- feral:capabilities:end -->
