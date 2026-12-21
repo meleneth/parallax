@@ -44,4 +44,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Run `feral lint` for compilation-database-based first-party analysis.
 <!-- feral:entry:646f636b6572 -->
 - Build and test in Docker with `docker build -t project .`.
+<!-- feral:entry:6769746c6162 -->
+- GitLab CI runs debug, release, sanitizer and clang-tidy jobs. No GitHub Actions.
 <!-- feral:capabilities:end -->

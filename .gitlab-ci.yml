@@ -1,0 +1,22 @@
+image: ruby:4.0.10-trixie
+stages: [test]
+desktop:
+  stage: test
+  parallel:
+    matrix:
+      - BUILD_TYPE: [Debug, Release]
+        SANITIZER: [none]
+        TIDY: ['OFF']
+      - BUILD_TYPE: [Debug]
+        SANITIZER: [address, undefined]
+        TIDY: ['OFF']
+      - BUILD_TYPE: [Debug]
+        SANITIZER: [none]
+        TIDY: ['ON']
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build g++ clang-tidy clang-format gcovr python3 llvm pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libwayland-dev libxkbcommon-dev libgl1-mesa-dev libegl1-mesa-dev libasound2-dev
+  script:
+    - cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DFERAL_SANITIZER="$SANITIZER" -DFERAL_CLANG_TIDY="$TIDY"
+    - cmake --build build/ci
+    - ctest --test-dir build/ci --output-on-failure --no-tests=error
