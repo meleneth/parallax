@@ -67,7 +67,14 @@ feral_coverage(parallax_renderer)
 feral_vulkan(parallax_renderer)
 
 # Parallax-specific implementation (Feral owns the scaffold/SDK capability).
-target_sources(parallax_renderer PRIVATE src/parallax_renderer/math.cpp)
+target_sources(parallax_renderer PRIVATE
+  src/parallax_renderer/device.cpp
+  src/parallax_renderer/resources.cpp
+  src/parallax_renderer/pipeline.cpp
+  src/parallax_renderer/swapchain.cpp
+  src/parallax_renderer/frame.cpp
+  src/parallax_renderer/math.cpp
+)
 target_include_directories(parallax_renderer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 add_library(parallax::renderer ALIAS parallax_renderer)
 target_link_libraries(parallax_smoke PRIVATE parallax::renderer)

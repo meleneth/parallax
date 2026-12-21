@@ -136,6 +136,24 @@ The renderer currently uses one frame in flight and a per-swapchain-image
 presentation semaphore; it recreates drawable resources on resize/out-of-date
 results and defers while minimized. Meshes and textures survive swapchain changes.
 
+The internal Vulkan backend is composed of non-copyable resource owners:
+
+| Implementation | Responsibility |
+| --- | --- |
+| `parallax_renderer.cpp` | Public API facade and dependency-ordered initialization/shutdown |
+| `device.cpp` | Device selection, queues, command pool, memory and transfer primitives |
+| `resources.cpp` | Persistent meshes, textures, descriptor ownership and staging |
+| `pipeline.cpp` | Shader modules, pipeline layout and graphics pipeline creation |
+| `swapchain.cpp` | Presentation images, depth attachment, render pass, framebuffers and resize |
+| `frame.cpp` | Frame acquisition, draw recording, submission and synchronization |
+| `math.cpp` | CPU-only transforms, cameras and input validation |
+
+Private declarations live in `backend.hpp`; Vulkan result and initialization
+helpers live in `vulkan_util.hpp`. The facade waits for GPU idle before
+destroying owners in reverse dependency order, including on partial initialization
+failure. Swapchain recreation never destroys the persistent resource store.
+No backend types appear in the public API.
+
 The public header is `parallax/renderer.hpp`. The host supplies precompiled
 SPIR-V for the documented mesh shader ABI (position/normal/UV, 128-byte
 model/MVP push constants and one combined image sampler). Feral's shader
