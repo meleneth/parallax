@@ -30,4 +30,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Recipe `manyfold` (`c1ead808f74c7180ff69e959b85bfe284a98d231`) provides build-time functions.
 <!-- feral:entry:6173736574733a66697874757265733a706172616c6c6178 -->
 - Manyfold cooks `assets/fixtures/` and embeds the bundle in `parallax`. Native Linux/Android only.
+<!-- feral:entry:74726163793a706172616c6c61785f72656e6465726572 -->
+- Tracy v0.13.1 for `parallax_renderer`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
 <!-- feral:capabilities:end -->
