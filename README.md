@@ -36,4 +36,6 @@ Feral actions require a clean Git working tree. Generators commit each logical c
 - Tracy v0.13.1 for `parallax`; include `feral/profile.hpp`, activate `desktop-tracy`, then run and attach the profiler.
 <!-- feral:entry:7175616c697479 -->
 - Strict compiler warnings, clang-tidy and isolated sanitizer profiles (`desktop-asan`, `desktop-ubsan`, `desktop-tsan`, `desktop-lint`).
+<!-- feral:entry:6d6f64756c653a636f766572616765 -->
+- Run `feral coverage` for native GCC/gcovr HTML and Cobertura reports in the desktop-coverage build.
 <!-- feral:capabilities:end -->

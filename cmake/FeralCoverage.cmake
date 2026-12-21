@@ -1,0 +1,27 @@
+include_guard(GLOBAL)
+option(FERAL_COVERAGE "Enable first-party GCC coverage" OFF)
+if(FERAL_COVERAGE)
+  if(CMAKE_CROSSCOMPILING OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    message(FATAL_ERROR "Feral coverage requires native GCC")
+  endif()
+  find_program(FERAL_GCOVR gcovr REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+  find_program(FERAL_GCOV gcov REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+  find_program(FERAL_COVERAGE_RUBY ruby REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+  add_custom_target(coverage
+    COMMAND "${FERAL_COVERAGE_RUBY}" "${CMAKE_CURRENT_LIST_DIR}/../tools/feral_coverage.rb"
+      "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}" "${CMAKE_CTEST_COMMAND}"
+      "${FERAL_GCOVR}" "${FERAL_GCOV}" "$<CONFIG>"
+    USES_TERMINAL VERBATIM)
+endif()
+function(feral_coverage target)
+  if(FERAL_COVERAGE)
+    target_compile_options(${target} PRIVATE --coverage -O0 -g)
+    get_target_property(kind ${target} TYPE)
+    if(kind STREQUAL "STATIC_LIBRARY")
+      target_link_options(${target} INTERFACE --coverage)
+    else()
+      target_link_options(${target} PRIVATE --coverage)
+    endif()
+    add_dependencies(coverage ${target})
+  endif()
+endfunction()
