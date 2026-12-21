@@ -13,7 +13,7 @@ and [Hyperverse](https://github.com/meleneth/hyperverse) (overhead mining and es
 
 ## Architecture
 
-- `parallax_renderer`: reusable C++ rendering library. The intended consumer-facing
+- `parallax_renderer`: reusable C++ rendering library. The consumer-facing
   CMake alias is `parallax::renderer`.
 - `parallax`: standalone executable for interactive fixtures, material studies,
   performance experiments and visual regression scenes. SDL3 owns the window
@@ -101,11 +101,55 @@ module provisions Vulkan 1.2 discovery, offline shader compilation and matching
 Debian build-container/CI packages. For a checkout bootstrapped before the Vulkan
 module existed, upgrade Feral and run `feral use vulkan --target parallax_renderer`.
 This is a generator-owned migration, not a manual CMake/Docker/CI patch.
-The gallery loop and renderer API are authored in the first rendering milestone.
+The first native renderer and gallery are implemented; see the inspection fixture below.
 The sample asset pipeline is a gallery fixture, not a required runtime dependency
 for renderer consumers.
 
 Ordinary builds use native CMake and do not require Feral.
+
+## Native depth-buffered gallery
+
+```bash
+feral build
+feral test
+feral run
+```
+
+The gallery renders six intersecting, independently transformed textured parts
+with a real depth attachment and indexed draws. It submits them without sorting.
+**R** reverses submission order; **P** switches orthographic/perspective cameras;
+**Space** freezes the inspection pose; **Esc** exits. The window is resizable
+and uses drawable pixel dimensions. The title identifies the active mode and GPU.
+
+For a deterministic pose or bounded presentation smoke test, run the built
+executable directly (use `feral explain run` to find the active build path):
+
+```bash
+./build/desktop/desktop/parallax --inspect --reverse --perspective --frames 8
+```
+
+The core owns a native Vulkan device, command pool, graphics pipeline, render
+pass, swapchain, depth attachment, texture descriptors and persistent device-local
+indexed mesh buffers. It borrows a host-created instance and surface. Static
+mesh and RGBA8 texture uploads use staging buffers, and release is synchronous.
+The renderer currently uses one frame in flight and a per-swapchain-image
+presentation semaphore; it recreates drawable resources on resize/out-of-date
+results and defers while minimized. Meshes and textures survive swapchain changes.
+
+The public header is `parallax/renderer.hpp`. The host supplies precompiled
+SPIR-V for the documented mesh shader ABI (position/normal/UV, 128-byte
+model/MVP push constants and one combined image sampler). Feral's shader
+function compiles the standard shaders offline for the gallery. The renderer
+applies linear-light directional shading with sRGB sampling/presentation.
+Current scope: opaque textured geometry, single sample, direct presentation.
+PBR, HDR, shadows, instancing, Manyfold runtime adaptation, Fryer composition
+and consumer migration are subsequent milestones. The gallery uses original
+procedural inspection geometry and texture fixtures; no asset cooker is
+implemented in the renderer.
+
+CPU regressions cover camera and transform contracts, input validation and
+invalid host handles. GPU presentation requires a Vulkan-capable display and
+driver; the bounded executable mode is intended for a real display smoke test.
 
 ## Development
 
