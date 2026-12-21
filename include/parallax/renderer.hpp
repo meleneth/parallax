@@ -38,6 +38,8 @@ struct Vertex {
   std::array<float,3> position;
   std::array<float,3> normal;
   std::array<float,2> uv;
+  // Linear RGB tint; alpha scales material emission (not transparency).
+  std::array<float,4> tint{1,1,1,1};
 };
 struct MeshData {
   std::span<const Vertex> vertices;
@@ -88,11 +90,14 @@ struct SceneLighting {
   std::span<const PointLight> points{};
 };
 void validate_lighting(const SceneLighting& lighting);
+struct StreamUpdate {MeshHandle mesh;MeshData data;};
+void validate_stream_update(MeshData data,std::size_t vertex_capacity,std::size_t index_capacity);
 struct Frame {
   Camera camera;
   std::span<const Draw> draws;
   std::array<float,4> clear{.025F,.035F,.065F,1.0F};
   SceneLighting lighting{};
+  std::span<const StreamUpdate> updates{};
 };
 enum class FrameResult { Presented, Deferred };
 
@@ -137,6 +142,9 @@ public:
   Renderer& operator=(Renderer&&)=delete;
 
   [[nodiscard]] MeshHandle upload_mesh(MeshData mesh);
+  // Allocates a persistent host-visible mesh. Frame updates are copied only
+  // after the prior frame fence, before acquire/record; no per-frame GPU allocation.
+  [[nodiscard]] MeshHandle create_stream_mesh(std::uint32_t vertex_capacity,std::uint32_t index_capacity);
   [[nodiscard]] TextureHandle upload_texture(TextureData texture);
   [[nodiscard]] TextureHandle upload_material(MaterialData material);
   void release(MeshHandle mesh);

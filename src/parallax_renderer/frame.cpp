@@ -26,9 +26,11 @@ FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::
   if(width==0U || height==0U) return FrameResult::Deferred;
   // Reject stale handles before acquiring an image or modifying synchronization.
   for(const auto& draw:frame.draws) { (void)resources.mesh_for(draw.mesh);(void)resources.texture_for(draw.texture); }
+  for(const auto& update_data:frame.updates) resources.validate_update(update_data);
   if(presenter.recreate || width!=presenter.requested.width || height!=presenter.requested.height)
     if(!presenter.rebuild(width,height)) return FrameResult::Deferred;
   check(vkWaitForFences(gpu.device,1,&frame_fence,VK_TRUE,timeout),"wait for frame");
+  for(const auto& update_data:frame.updates) resources.update(update_data);
   lighting.update(frame.lighting);
   if(layers.prepare) layers.prepare({gpu.physical,gpu.device,presenter.scene_pass(),presenter.render_pass,presenter.extent,presenter.generation});
   std::uint32_t index{};

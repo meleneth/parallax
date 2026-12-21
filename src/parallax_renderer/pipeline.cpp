@@ -35,14 +35,15 @@ VkPipeline MeshPipeline::build(VkRenderPass render_pass) {
   stages[0].stage=VK_SHADER_STAGE_VERTEX_BIT;stages[0].module=vertex_shader;stages[0].pName="main";
   stages[1]=stages[0];stages[1].stage=VK_SHADER_STAGE_FRAGMENT_BIT;stages[1].module=fragment_shader;
   const VkVertexInputBindingDescription binding{0,static_cast<std::uint32_t>(sizeof(Vertex)),VK_VERTEX_INPUT_RATE_VERTEX};
-  const std::array<VkVertexInputAttributeDescription,3> attributes{{
+  const std::array<VkVertexInputAttributeDescription,4> attributes{{
     {0,0,VK_FORMAT_R32G32B32_SFLOAT,static_cast<std::uint32_t>(offsetof(Vertex,position))},
     {1,0,VK_FORMAT_R32G32B32_SFLOAT,static_cast<std::uint32_t>(offsetof(Vertex,normal))},
-    {2,0,VK_FORMAT_R32G32_SFLOAT,static_cast<std::uint32_t>(offsetof(Vertex,uv))}
+    {2,0,VK_FORMAT_R32G32_SFLOAT,static_cast<std::uint32_t>(offsetof(Vertex,uv))},
+    {3,0,VK_FORMAT_R32G32B32A32_SFLOAT,static_cast<std::uint32_t>(offsetof(Vertex,tint))}
   }};
   auto vertex=structure<VkPipelineVertexInputStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO);
   vertex.vertexBindingDescriptionCount=1;vertex.pVertexBindingDescriptions=&binding;
-  vertex.vertexAttributeDescriptionCount=3;vertex.pVertexAttributeDescriptions=attributes.data();
+  vertex.vertexAttributeDescriptionCount=4;vertex.pVertexAttributeDescriptions=attributes.data();
   auto assembly=structure<VkPipelineInputAssemblyStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
   assembly.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
   auto viewport=structure<VkPipelineViewportStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO);

@@ -1,5 +1,6 @@
 #include "parallax/renderer.hpp"
 #include "parallax/batch_layer.hpp"
+#include "parallax/canvas.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <array>
@@ -119,4 +120,27 @@ TEST_CASE("Lighting validates the bounded per-frame point light budget") {
   REQUIRE_NOTHROW(parallax::validate_lighting(lighting));
   points[0].radius=0;
   REQUIRE_THROWS_AS(parallax::validate_lighting(lighting),std::invalid_argument);
+}
+
+TEST_CASE("stream mesh updates validate capacities and allow clearing") {
+  std::array<parallax::Vertex,3> vertices{{{{0,0,0},{0,0,1},{0,0}},{{1,0,0},{0,0,1},{1,0}},{{0,1,0},{0,0,1},{0,1}}}};
+  const std::array<std::uint32_t,3> indices{0,1,2};
+  REQUIRE_NOTHROW(parallax::validate_stream_update({vertices,indices},3,3));
+  REQUIRE_NOTHROW(parallax::validate_stream_update({},3,3));
+  REQUIRE_THROWS_AS(parallax::validate_stream_update({vertices,indices},2,3),std::invalid_argument);
+  REQUIRE_THROWS_AS(parallax::validate_stream_update({vertices,indices},3,2),std::invalid_argument);
+  vertices[0].tint[0]=std::numeric_limits<float>::quiet_NaN();
+  REQUIRE_THROWS_AS(parallax::validate_stream_update({vertices,indices},3,3),std::invalid_argument);
+}
+TEST_CASE("Canvas uses physical viewport coordinates and logical scaling") {
+  parallax::Canvas canvas(100,100);
+  canvas.color(255,0,0);
+  canvas.scale(2);
+  canvas.rect(0,0,25,25);
+  REQUIRE(canvas.vertices().size()==6);
+  REQUIRE(close(canvas.vertices()[0].x,-1));
+  REQUIRE(close(canvas.vertices()[2].x,0));
+  REQUIRE(close(canvas.vertices()[2].y,0));
+  canvas.text(0,0,"A");
+  REQUIRE(canvas.vertices().size()>6);
 }

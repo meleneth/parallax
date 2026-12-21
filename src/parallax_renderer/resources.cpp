@@ -89,6 +89,39 @@ MeshHandle Resources::upload(MeshData data) {
   return {static_cast<std::uint32_t>(meshes.size())};
 }
 
+MeshHandle Resources::create_stream(std::uint32_t vertex_capacity,std::uint32_t index_capacity) {
+  if(vertex_capacity==0U || index_capacity==0U || index_capacity%3U!=0U)
+    throw std::invalid_argument("stream mesh capacities must be nonzero and indexed triangles");
+  if(meshes.size()>=std::numeric_limits<std::uint32_t>::max()) throw std::runtime_error("mesh handle space exhausted");
+  Mesh mesh{};
+  try {
+    constexpr auto flags=VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    mesh.vertices=gpu.make_buffer(static_cast<VkDeviceSize>(vertex_capacity)*sizeof(Vertex),VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,flags);
+    mesh.indices=gpu.make_buffer(static_cast<VkDeviceSize>(index_capacity)*sizeof(std::uint32_t),VK_BUFFER_USAGE_INDEX_BUFFER_BIT,flags);
+    mesh.vertex_capacity=vertex_capacity;mesh.index_capacity=index_capacity;mesh.streamed=true;
+    meshes.push_back(mesh);
+  } catch(...) {destroy(mesh);throw;}
+  return {static_cast<std::uint32_t>(meshes.size())};
+}
+void Resources::validate_update(const StreamUpdate& update_data) {
+  const auto& mesh=mesh_for(update_data.mesh);
+  if(!mesh.streamed) throw std::invalid_argument("cannot stream into immutable mesh");
+  validate_stream_update(update_data.data,mesh.vertex_capacity,mesh.index_capacity);
+}
+void Resources::update(const StreamUpdate& update_data) {
+  auto& mesh=mesh_for(update_data.mesh);
+  const auto copy=[&](Buffer destination,std::span<const std::byte> bytes) {
+    if(bytes.empty()) return;
+    void* mapped{};
+    check(vkMapMemory(gpu.device,destination.memory,0,bytes.size_bytes(),0,&mapped),"map streamed mesh");
+    std::memcpy(mapped,bytes.data(),bytes.size_bytes());
+    vkUnmapMemory(gpu.device,destination.memory);
+  };
+  copy(mesh.vertices,std::as_bytes(update_data.data.vertices));
+  copy(mesh.indices,std::as_bytes(update_data.data.indices));
+  mesh.count=static_cast<std::uint32_t>(update_data.data.indices.size());
+}
+
 Image Resources::upload_image(TextureData data,VkFormat format) {
   validate_texture(data);
   if(data.width>gpu.properties.limits.maxImageDimension2D || data.height>gpu.properties.limits.maxImageDimension2D)

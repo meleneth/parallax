@@ -24,7 +24,8 @@ struct Image {
 };
 struct Mesh {
   Buffer vertices,indices;
-  std::uint32_t count{};
+  std::uint32_t count{},vertex_capacity{},index_capacity{};
+  bool streamed{};
 };
 struct Texture {
   Image image,surface,normal;
@@ -74,6 +75,9 @@ struct Resources {
   Resources& operator=(const Resources&)=delete;
   void init();
   [[nodiscard]] MeshHandle upload(MeshData data);
+  [[nodiscard]] MeshHandle create_stream(std::uint32_t vertex_capacity,std::uint32_t index_capacity);
+  void validate_update(const StreamUpdate& update);
+  void update(const StreamUpdate& update);
   [[nodiscard]] TextureHandle upload(TextureData data);
   [[nodiscard]] TextureHandle upload(MaterialData data);
   void release(MeshHandle handle);

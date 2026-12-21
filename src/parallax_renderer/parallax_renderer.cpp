@@ -30,6 +30,7 @@ struct Renderer::Impl {
 Renderer::Renderer(const RendererConfig& config):impl_(std::make_unique<Impl>()) {impl_->init(config);}
 Renderer::~Renderer()=default;
 MeshHandle Renderer::upload_mesh(MeshData data) {return impl_->resources.upload(data);}
+MeshHandle Renderer::create_stream_mesh(std::uint32_t vertex_capacity,std::uint32_t index_capacity) {return impl_->resources.create_stream(vertex_capacity,index_capacity);}
 TextureHandle Renderer::upload_texture(TextureData data) {return impl_->resources.upload(data);}
 TextureHandle Renderer::upload_material(MaterialData data) {return impl_->resources.upload(data);}
 void Renderer::release(MeshHandle handle) {impl_->resources.release(handle);}

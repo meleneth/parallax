@@ -2,6 +2,7 @@
 layout(location=0) in vec3 world_normal;
 layout(location=1) in vec2 texcoord;
 layout(location=2) in vec3 world_position;
+layout(location=3) in vec4 vertex_tint;
 layout(set=0,binding=0) uniform sampler2D albedo_emission;
 layout(set=0,binding=1) uniform sampler2D surface_map;
 layout(set=0,binding=2) uniform sampler2D normal_map;
@@ -41,7 +42,7 @@ vec3 environment(vec3 r,float roughness) {
            vec3(.45,1.25,2.4)*strip+vec3(.22,.12,.06)*floor_light;
 }
 void main() {
-    vec4 base_sample=texture(albedo_emission,texcoord);
+    vec4 base_sample=texture(albedo_emission,texcoord)*vertex_tint;
     vec3 surface=texture(surface_map,texcoord).rgb;
     vec3 tangent_normal=texture(normal_map,texcoord).xyz*2.0-1.0;
     vec3 v=unit(scene.eye.w>0.5?scene.view_direction.xyz:scene.eye.xyz-world_position);

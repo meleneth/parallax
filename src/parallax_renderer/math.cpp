@@ -104,12 +104,18 @@ void validate_mesh(MeshData mesh) {
   const auto finite=[](float value){return std::isfinite(value);};
   for(const auto& vertex:mesh.vertices) {
     if(!std::ranges::all_of(vertex.position,finite) || !std::ranges::all_of(vertex.normal,finite) ||
-       !std::ranges::all_of(vertex.uv,finite))
+       !std::ranges::all_of(vertex.uv,finite) || !std::ranges::all_of(vertex.tint,finite))
       throw std::invalid_argument("nonfinite mesh vertex");
     const auto& n=vertex.normal;
     if(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]<1.0e-12F)
       throw std::invalid_argument("mesh requires nonzero vertex normals");
   }
+}
+void validate_stream_update(MeshData data,std::size_t vertex_capacity,std::size_t index_capacity) {
+  if(data.vertices.size()>vertex_capacity || data.indices.size()>index_capacity)
+    throw std::invalid_argument("stream mesh capacity exceeded");
+  if(data.vertices.empty() && data.indices.empty()) return;
+  validate_mesh(data);
 }
 void validate_texture(TextureData texture) {
   if(texture.width==0U || texture.height==0U ||

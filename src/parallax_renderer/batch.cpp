@@ -220,6 +220,7 @@ void BatchLayer::Impl::create_pipeline() {
   check(status, "create graphics pipeline");
   // A second pipeline uses the same transient vertex buffer. RGB encodes UV
   // and lifetime; alpha encodes the procedural effect kind in this pass.
+  if(!shaders_.effect.vertex.empty()) {
   const auto effect_vert=load(shaders_.effect.vertex);
   const auto effect_frag=load(shaders_.effect.fragment);
   stages[0].module=effect_vert;
@@ -228,17 +229,23 @@ void BatchLayer::Impl::create_pipeline() {
   attachment.dstColorBlendFactor=VK_BLEND_FACTOR_ONE;
   check(vkCreateGraphicsPipelines(device_,VK_NULL_HANDLE,1,&pipeline,nullptr,
                                   &volatile_pipeline_),"create volatile pipeline");
+  }
 
 
   // Packed trail attributes share the existing host-visible BatchVertex format.
+  if(!shaders_.trail.vertex.empty()) {
+  attachment.srcColorBlendFactor=VK_BLEND_FACTOR_SRC_ALPHA;
+  attachment.dstColorBlendFactor=VK_BLEND_FACTOR_ONE;
   const auto trail_vert=load(shaders_.trail.vertex);
   const auto trail_frag=load(shaders_.trail.fragment);
   stages[0].module=trail_vert;
   stages[1].module=trail_frag;
   check(vkCreateGraphicsPipelines(device_,VK_NULL_HANDLE,1,&pipeline,nullptr,
                                   &trail_pipeline_),"create trail pipeline");
+  }
 
 
+  if(!shaders_.glow.vertex.empty()) {
   const auto glow_vert=load(shaders_.glow.vertex);
   const auto glow_frag=load(shaders_.glow.fragment);
   stages[0].module=glow_vert;
@@ -248,10 +255,12 @@ void BatchLayer::Impl::create_pipeline() {
   attachment.colorWriteMask=VK_COLOR_COMPONENT_R_BIT|VK_COLOR_COMPONENT_G_BIT|VK_COLOR_COMPONENT_B_BIT;
   check(vkCreateGraphicsPipelines(device_,VK_NULL_HANDLE,1,&pipeline,nullptr,
                                   &glow_pipeline_),"create emissive glow pipeline");
+  }
 
 
   // Custom quad material uses a small push-constant block and emits six
   // procedural vertices. No SDL renderer, extra textures, or VBO required.
+  if(!shaders_.quad.vertex.empty()) {
   const auto quad_vert=load(shaders_.quad.vertex);
   const auto quad_frag=load(shaders_.quad.fragment);
   stages[0].module=quad_vert;
@@ -273,6 +282,7 @@ void BatchLayer::Impl::create_pipeline() {
   check(vkCreateGraphicsPipelines(device_,VK_NULL_HANDLE,1,&pipeline,nullptr,&world_quad_pipeline_),"create custom world quad");
   pipeline.renderPass=present_pass_;
   check(vkCreateGraphicsPipelines(device_,VK_NULL_HANDLE,1,&pipeline,nullptr,&overlay_quad_pipeline_),"create custom overlay quad");
+  }
 
 
 }
@@ -307,6 +317,7 @@ void BatchLayer::Impl::bind_scene(VkCommandBuffer command,VkPipeline pipeline) c
 }
 
 void BatchLayer::Impl::draw_quads(VkCommandBuffer command,bool hud) const {
+  if(pushes_.empty()) return;
   vkCmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,hud?overlay_quad_pipeline_:world_quad_pipeline_);
   for(const auto& push:pushes_) {
     if(push.overlay!=hud) continue;
@@ -327,6 +338,13 @@ void BatchLayer::prepare(const LayerContext& context,const BatchFrame& frame) {
   for(const auto range:{frame.background,frame.foreground,frame.trail,frame.effect,frame.glow,frame.overlay})
     if(range.first>frame.vertices.size() || range.count>frame.vertices.size()-range.first ||
        range.count%3U!=0U) throw std::invalid_argument("invalid batch vertex range");
+  const auto provided=[](const ShaderPair& pair){
+    if(pair.vertex.empty()!=pair.fragment.empty()) throw std::invalid_argument("incomplete batch shader pair");
+    return !pair.vertex.empty();
+  };
+  if(!provided(state.shaders_.color) || (!provided(state.shaders_.trail)&&frame.trail.count) ||
+     (!provided(state.shaders_.effect)&&frame.effect.count) || (!provided(state.shaders_.glow)&&frame.glow.count) ||
+     (!provided(state.shaders_.quad)&&!frame.pushes.empty())) throw std::invalid_argument("missing shader for batch submission");
   if(!state.device_) {
     state.device_=context.device;state.physical_device_=context.physical;
     state.create_buffer();state.create_material_storage();

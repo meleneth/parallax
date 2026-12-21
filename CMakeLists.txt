@@ -85,7 +85,7 @@ target_link_libraries(parallax_smoke PRIVATE parallax::renderer)
 
 feral_compile_shader(parallax_renderer shaders/mesh.vert shaders/mesh.vert.spv)
 feral_compile_shader(parallax_renderer shaders/mesh.frag shaders/mesh.frag.spv)
-foreach(shader composite.vert composite.frag bloom.frag mesh_hdr.frag)
+foreach(shader composite.vert composite.frag bloom.frag mesh_hdr.frag flat.vert flat.frag)
   feral_compile_shader(parallax_renderer shaders/${shader} shaders/${shader}.spv)
 endforeach()
 target_compile_definitions(parallax PRIVATE PARALLAX_SHADER_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}/shaders")

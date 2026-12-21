@@ -270,3 +270,16 @@ alongside a moving point light. `--inspect` freezes the light and models,
 `--perspective` switches camera type, and `--reverse` checks depth ordering.
 The direct path remains a baseline. Shadows, measured HDRI/cubemap lighting,
 mipmapped material textures and screen-space AO are future work.
+
+## Dynamic geometry and flat layers
+
+`create_stream_mesh` allocates a bounded persistent vertex/index buffer pair.
+Submit `Frame::updates` to replace their contents after the previous frame's
+fence; empty updates clear the draw. Static assets still use `upload_mesh`.
+Vertex tint defaults to white and preserves existing mesh behavior, while
+linear RGB and emission multiplier allow procedural geometry to share material maps.
+
+`Canvas` builds solid rectangles, lines and pixel-font text in pixel coordinates.
+Use `flat.vert` / `flat.frag` with `BatchLayer` for backgrounds and post-HDR HUDs.
+The effect, trail, glow and quad shader pairs are optional unless submitted.
+The library does not own a window, input, gameplay or track tessellation.
