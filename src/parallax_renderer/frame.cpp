@@ -22,13 +22,14 @@ void FrameSubmission::init() {
   check(vkCreateSemaphore(gpu.device,&sync,nullptr,&acquired),"create acquire semaphore");
 }
 
-FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::uint32_t height) {
+FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::uint32_t height,const FrameLayers& layers) {
   if(width==0U || height==0U) return FrameResult::Deferred;
   // Reject stale handles before acquiring an image or modifying synchronization.
   for(const auto& draw:frame.draws) { (void)resources.mesh_for(draw.mesh);(void)resources.texture_for(draw.texture); }
   if(presenter.recreate || width!=presenter.requested.width || height!=presenter.requested.height)
     if(!presenter.rebuild(width,height)) return FrameResult::Deferred;
   check(vkWaitForFences(gpu.device,1,&frame_fence,VK_TRUE,timeout),"wait for frame");
+  if(layers.prepare) layers.prepare({gpu.physical,gpu.device,presenter.scene_pass(),presenter.render_pass,presenter.extent,presenter.generation});
   std::uint32_t index{};
   const auto acquisition=vkAcquireNextImageKHR(gpu.device,presenter.swapchain,timeout,acquired,VK_NULL_HANDLE,&index);
   if(acquisition==VK_ERROR_OUT_OF_DATE_KHR) {presenter.recreate=true;return FrameResult::Deferred;}
@@ -41,12 +42,14 @@ FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::
   std::copy(frame.clear.begin(),frame.clear.end(),clear[0].color.float32);
   clear[1].depthStencil={1.0F,0U};
   auto pass=structure<VkRenderPassBeginInfo>(VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
-  pass.renderPass=presenter.render_pass;pass.framebuffer=presenter.framebuffers[index];pass.renderArea={{0,0},presenter.extent};
+  pass.renderPass=presenter.scene_pass();pass.framebuffer=presenter.scene_framebuffer(index);pass.renderArea={{0,0},presenter.extent};
   pass.clearValueCount=2;pass.pClearValues=clear.data();
   vkCmdBeginRenderPass(command,&pass,VK_SUBPASS_CONTENTS_INLINE);
-  vkCmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,presenter.pipeline);
   const VkViewport viewport{0.0F,0.0F,static_cast<float>(presenter.extent.width),static_cast<float>(presenter.extent.height),0.0F,1.0F};
   const VkRect2D scissor{{0,0},presenter.extent};
+  vkCmdSetViewport(command,0,1,&viewport);vkCmdSetScissor(command,0,1,&scissor);
+  if(layers.background) layers.background(command);
+  vkCmdBindPipeline(command,VK_PIPELINE_BIND_POINT_GRAPHICS,presenter.pipeline);
   vkCmdSetViewport(command,0,1,&viewport);vkCmdSetScissor(command,0,1,&scissor);
   const Mat4 vp=frame.camera.view_projection();
   const VkDeviceSize offset=0;
@@ -60,6 +63,17 @@ FrameResult FrameSubmission::render(const Frame& frame,std::uint32_t width,std::
     vkCmdBindDescriptorSets(command,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline_builder.layout(),0,1,&texture.descriptor,0,nullptr);
     vkCmdDrawIndexed(command,mesh.count,1,0,0,0);
   }
+  if(layers.foreground) layers.foreground(command);
+  if(presenter.hdr.enabled()) {
+    vkCmdEndRenderPass(command);
+    presenter.hdr.bloom(command);
+    pass.renderPass=presenter.render_pass;pass.framebuffer=presenter.framebuffers[index];
+    pass.clearValueCount=1;
+    vkCmdBeginRenderPass(command,&pass,VK_SUBPASS_CONTENTS_INLINE);
+    vkCmdSetViewport(command,0,1,&viewport);vkCmdSetScissor(command,0,1,&scissor);
+    presenter.hdr.composite(command);
+  }
+  if(layers.overlay) layers.overlay(command);
   vkCmdEndRenderPass(command);
   check(vkEndCommandBuffer(command),"end frame");
   check(vkResetFences(gpu.device,1,&frame_fence),"reset frame fence");

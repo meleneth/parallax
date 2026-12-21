@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <functional>
 #include <span>
 
 namespace parallax {
@@ -62,12 +63,31 @@ struct Frame {
 };
 enum class FrameResult { Presented, Deferred };
 
+struct PostprocessShaders {
+  std::span<const std::uint32_t> vertex, composite, bloom;
+};
+// Extension callbacks are synchronous, on the renderer thread. They may
+// create game-specific pipelines and buffers, but never submit or end passes.
+// Prepare runs with the previous frame finished, before acquisition.
+struct LayerContext {
+  VkPhysicalDevice physical{};
+  VkDevice device{};
+  VkRenderPass scene_pass{}, overlay_pass{};
+  VkExtent2D extent{};
+  std::uint64_t generation{};
+};
+struct FrameLayers {
+  std::function<void(const LayerContext&)> prepare;
+  std::function<void(VkCommandBuffer)> background, foreground, overlay;
+};
+
 struct RendererConfig {
   // Borrowed: both must outlive the Renderer. Parallax owns its VkDevice.
   VkInstance instance{};
   VkSurfaceKHR surface{};
   std::span<const std::uint32_t> vertex_shader;
   std::span<const std::uint32_t> fragment_shader;
+  PostprocessShaders postprocess{}; // Empty: direct presentation; complete: HDR and bloom.
 };
 
 // One frame in flight. Only the owning thread can call this object. Meshes
@@ -89,7 +109,9 @@ public:
   void release(TextureHandle texture);
   // Pixel dimensions from the host. Zero dimensions defer presentation.
   [[nodiscard]] FrameResult render(const Frame& frame,std::uint32_t width,std::uint32_t height);
+  [[nodiscard]] FrameResult render(const Frame& frame,std::uint32_t width,std::uint32_t height,const FrameLayers& layers);
   [[nodiscard]] const char* device_name() const noexcept;
+  void wait_idle();
 private:
   struct Impl;
   std::unique_ptr<Impl> impl_;

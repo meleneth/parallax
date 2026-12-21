@@ -6,7 +6,8 @@ struct Renderer::Impl {
   detail::Device gpu;
   detail::Resources resources{gpu};
   detail::MeshPipeline pipeline{gpu};
-  detail::Swapchain swapchain{gpu,pipeline};
+  detail::HdrTarget hdr{gpu};
+  detail::Swapchain swapchain{gpu,pipeline,hdr};
   detail::FrameSubmission frame{gpu,resources,pipeline,swapchain};
 
   // Member destruction runs in reverse dependency order after the GPU is idle.
@@ -18,6 +19,7 @@ struct Renderer::Impl {
     gpu.init(config.instance,config.surface);
     resources.init();
     pipeline.init(resources.layout(),config);
+    hdr.init(config.postprocess);
     swapchain.init();
     frame.init();
   }
@@ -30,8 +32,12 @@ TextureHandle Renderer::upload_texture(TextureData data) {return impl_->resource
 void Renderer::release(MeshHandle handle) {impl_->resources.release(handle);}
 void Renderer::release(TextureHandle handle) {impl_->resources.release(handle);}
 FrameResult Renderer::render(const Frame& frame,std::uint32_t width,std::uint32_t height) {
-  return impl_->frame.render(frame,width,height);
+  return impl_->frame.render(frame,width,height,{});
 }
+FrameResult Renderer::render(const Frame& frame,std::uint32_t width,std::uint32_t height,const FrameLayers& layers) {
+  return impl_->frame.render(frame,width,height,layers);
+}
+void Renderer::wait_idle() {impl_->gpu.wait_idle("wait for renderer");}
 const char* Renderer::device_name() const noexcept {return impl_->gpu.properties.deviceName;}
 
 } // namespace parallax

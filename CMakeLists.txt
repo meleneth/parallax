@@ -1,5 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 project(parallax LANGUAGES CXX)
+
+# Library-only consumption must not provision the standalone gallery dependencies.
+include(cmake/ParallaxLibrary.cmake)
+if(NOT PROJECT_IS_TOP_LEVEL)
+  find_package(Vulkan 1.2 REQUIRED)
+  add_library(parallax_renderer STATIC src/parallax_renderer/parallax_renderer.cpp)
+  parallax_configure_renderer(parallax_renderer)
+  target_link_libraries(parallax_renderer PUBLIC Vulkan::Vulkan)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(parallax_renderer PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror)
+  endif()
+  return()
+endif()
 include(cmake/FeralVulkan.cmake)
 include(cmake/FeralLint.cmake)
 include(cmake/FeralFormat.cmake)
@@ -67,18 +80,12 @@ feral_coverage(parallax_renderer)
 feral_vulkan(parallax_renderer)
 
 # Parallax-specific implementation (Feral owns the scaffold/SDK capability).
-target_sources(parallax_renderer PRIVATE
-  src/parallax_renderer/device.cpp
-  src/parallax_renderer/resources.cpp
-  src/parallax_renderer/pipeline.cpp
-  src/parallax_renderer/swapchain.cpp
-  src/parallax_renderer/frame.cpp
-  src/parallax_renderer/math.cpp
-)
-target_include_directories(parallax_renderer PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-add_library(parallax::renderer ALIAS parallax_renderer)
+parallax_configure_renderer(parallax_renderer)
 target_link_libraries(parallax_smoke PRIVATE parallax::renderer)
 
 feral_compile_shader(parallax_renderer shaders/mesh.vert shaders/mesh.vert.spv)
 feral_compile_shader(parallax_renderer shaders/mesh.frag shaders/mesh.frag.spv)
+foreach(shader composite.vert composite.frag bloom.frag mesh_hdr.frag)
+  feral_compile_shader(parallax_renderer shaders/${shader} shaders/${shader}.spv)
+endforeach()
 target_compile_definitions(parallax PRIVATE PARALLAX_SHADER_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}/shaders")

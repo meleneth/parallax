@@ -26,6 +26,7 @@ void Swapchain::destroy_swapchain() noexcept {
   gpu.destroy(depth);
   if(pipeline) vkDestroyPipeline(gpu.device,pipeline,nullptr);
   pipeline=VK_NULL_HANDLE;
+  hdr.reset();
   if(render_pass) vkDestroyRenderPass(gpu.device,render_pass,nullptr);
   render_pass=VK_NULL_HANDLE;
   for(const auto view:views) if(view) vkDestroyImageView(gpu.device,view,nullptr);
@@ -80,18 +81,20 @@ bool Swapchain::rebuild(std::uint32_t width,std::uint32_t height) {
   const auto images=enumerate<VkImage>([&](auto* n,auto* data){return vkGetSwapchainImagesKHR(gpu.device,swapchain,n,data);});
   views.resize(images.size());framebuffers.resize(images.size());rendered.resize(images.size());
   for(std::size_t i=0;i<images.size();++i) views[i]=gpu.make_view(images[i],color_format,VK_IMAGE_ASPECT_COLOR_BIT);
-  depth=gpu.make_image(extent,depth_format,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,VK_IMAGE_ASPECT_DEPTH_BIT);
-  create_render_pass();pipeline=pipeline_builder.build(render_pass);
+  if(!hdr.enabled()) depth=gpu.make_image(extent,depth_format,VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,VK_IMAGE_ASPECT_DEPTH_BIT);
+  create_render_pass();
+  if(hdr.enabled()) hdr.rebuild(extent,depth_format,render_pass);
+  pipeline=pipeline_builder.build(scene_pass());
   auto sync=structure<VkSemaphoreCreateInfo>(VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO);
   for(std::size_t i=0;i<images.size();++i) {
     const std::array attachments{views[i],depth.view};
     auto fb=structure<VkFramebufferCreateInfo>(VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO);
-    fb.renderPass=render_pass;fb.attachmentCount=2;fb.pAttachments=attachments.data();
+    fb.renderPass=render_pass;fb.attachmentCount=hdr.enabled()?1U:2U;fb.pAttachments=attachments.data();
     fb.width=extent.width;fb.height=extent.height;fb.layers=1;
     check(vkCreateFramebuffer(gpu.device,&fb,nullptr,&framebuffers[i]),"create framebuffer");
     check(vkCreateSemaphore(gpu.device,&sync,nullptr,&rendered[i]),"create present semaphore");
   }
-  requested={width,height};recreate=false;
+  requested={width,height};recreate=false;++generation;
   return true;
 }
 
@@ -109,7 +112,7 @@ void Swapchain::create_render_pass() {
   const VkAttachmentReference depth_ref{1,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
   VkSubpassDescription subpass{};
   subpass.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS;subpass.colorAttachmentCount=1;
-  subpass.pColorAttachments=&color_ref;subpass.pDepthStencilAttachment=&depth_ref;
+  subpass.pColorAttachments=&color_ref;subpass.pDepthStencilAttachment=hdr.enabled()?nullptr:&depth_ref;
   VkSubpassDependency dependency{};
   dependency.srcSubpass=VK_SUBPASS_EXTERNAL;dependency.dstSubpass=0;
   dependency.srcStageMask=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT|VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT|
@@ -118,7 +121,7 @@ void Swapchain::create_render_pass() {
     VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
   dependency.dstAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
   auto info=structure<VkRenderPassCreateInfo>(VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO);
-  info.attachmentCount=2;info.pAttachments=attachments.data();info.subpassCount=1;info.pSubpasses=&subpass;
+  info.attachmentCount=hdr.enabled()?1U:2U;info.pAttachments=attachments.data();info.subpassCount=1;info.pSubpasses=&subpass;
   info.dependencyCount=1;info.pDependencies=&dependency;
   check(vkCreateRenderPass(gpu.device,&info,nullptr,&render_pass),"create render pass");
 }

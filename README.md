@@ -126,6 +126,7 @@ executable directly (use `feral explain run` to find the active build path):
 
 ```bash
 ./build/desktop/desktop/parallax --inspect --reverse --perspective --frames 8
+./build/desktop/desktop/parallax --hdr --inspect --reverse --frames 8
 ```
 
 The core owns a native Vulkan device, command pool, graphics pipeline, render
@@ -146,6 +147,8 @@ The internal Vulkan backend is composed of non-copyable resource owners:
 | `pipeline.cpp` | Shader modules, pipeline layout and graphics pipeline creation |
 | `swapchain.cpp` | Presentation images, depth attachment, render pass, framebuffers and resize |
 | `frame.cpp` | Frame acquisition, draw recording, submission and synchronization |
+| `hdr.cpp` | HDR scene, bloom targets, tone mapping and postprocess pipelines |
+| `batch.cpp` | Streamed 2D batches, custom shader pipelines and procedural quads |
 | `math.cpp` | CPU-only transforms, cameras and input validation |
 
 Private declarations live in `backend.hpp`; Vulkan result and initialization
@@ -154,14 +157,34 @@ destroying owners in reverse dependency order, including on partial initializati
 failure. Swapchain recreation never destroys the persistent resource store.
 No backend types appear in the public API.
 
+## Consumer integration
+
+Add Parallax as a pinned CMake subproject and link `parallax::renderer`. The
+subproject path builds only the renderer library (no SDL, Manyfold, gallery, or
+Catch2). Supply the standard offline mesh shaders and optionally the three
+postprocess shaders from `shaders/`. With postprocessing enabled Parallax owns
+the RGBA16F scene, depth attachment, quarter-resolution bloom, tone mapping,
+swapchain and synchronization. The direct path remains available for fixtures.
+
+`FrameLayers` is an optional ordered composition contract: prepare after the
+previous frame's fence, background before opaque meshes, foreground after
+opaque meshes, and overlay after tonemapping. Custom shader batches can borrow
+the native device and compatible render passes during prepare. The renderer
+owns all frame scheduling; callbacks must not submit, acquire, present, or end
+render passes. Destroy custom resources before destroying the renderer, and
+call `wait_idle()` before shutdown. Incremented target generation identifies
+resize/recreation. The standard HDR mesh shader interprets RGBA8 alpha as an
+emissive mask for opaque materials; it is intended for an orthographic +Z view.
+
+The `parallax/batch_layer.hpp` API owns streamed XY vertices, shader pipelines, material storage, additive effects and procedural quad pushes for mixed 2D/3D clients. Games supply shader binaries and CPU batches; no game needs to own a device or submit Vulkan commands.
+
 The public header is `parallax/renderer.hpp`. The host supplies precompiled
 SPIR-V for the documented mesh shader ABI (position/normal/UV, 128-byte
 model/MVP push constants and one combined image sampler). Feral's shader
 function compiles the standard shaders offline for the gallery. The renderer
 applies linear-light directional shading with sRGB sampling/presentation.
-Current scope: opaque textured geometry, single sample, direct presentation.
-PBR, HDR, shadows, instancing, Manyfold runtime adaptation, Fryer composition
-and consumer migration are subsequent milestones. The gallery uses original
+Current scope: opaque textured geometry, single sample, direct or HDR presentation,
+and ordered streamed 2D effects. Full PBR, shadows and instancing are subsequent milestones. The gallery uses original
 procedural inspection geometry and texture fixtures; no asset cooker is
 implemented in the renderer.
 

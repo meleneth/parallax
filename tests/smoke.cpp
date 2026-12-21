@@ -1,4 +1,5 @@
 #include "parallax/renderer.hpp"
+#include "parallax/batch_layer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <array>
@@ -87,4 +88,9 @@ TEST_CASE("texture byte count and dimensions are checked") {
 
 TEST_CASE("renderer rejects absent host Vulkan handles before allocating resources") {
   REQUIRE_THROWS_AS(parallax::Renderer({}),std::invalid_argument);
+}
+
+TEST_CASE("batch layers reject invalid capacity without a device") {
+  REQUIRE_THROWS_AS(parallax::BatchLayer({}, {}, 0),std::invalid_argument);
+  REQUIRE_NOTHROW(parallax::BatchLayer({}, {}, 12));
 }

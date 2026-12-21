@@ -5,6 +5,7 @@
 #include "parallax/renderer.hpp"
 
 #include <cstddef>
+#include <array>
 #include <functional>
 #include <limits>
 #include <vector>
@@ -109,10 +110,42 @@ private:
   [[nodiscard]] VkShaderModule create_shader(std::span<const std::uint32_t> words);
 };
 
+// Optional HDR scene, depth, bloom and composite. No application-specific shaders.
+struct HdrTarget {
+  explicit HdrTarget(Device& owner):gpu(owner) {}
+  ~HdrTarget();
+  HdrTarget(const HdrTarget&)=delete;
+  HdrTarget& operator=(const HdrTarget&)=delete;
+  void init(PostprocessShaders shaders);
+  void rebuild(VkExtent2D size,VkFormat depth_format,VkRenderPass present_pass);
+  void reset() noexcept;
+  void bloom(VkCommandBuffer command) const;
+  void composite(VkCommandBuffer command) const;
+  [[nodiscard]] bool enabled() const noexcept {return vertex_shader!=VK_NULL_HANDLE;}
+  VkRenderPass scene_pass{};
+  VkFramebuffer scene_framebuffer{};
+private:
+  Device& gpu;
+  VkShaderModule vertex_shader{},composite_shader{},bloom_shader{};
+  Image scene,depth;
+  VkRenderPass bloom_pass{};
+  VkSampler sampler{};
+  VkDescriptorSetLayout layout{};
+  VkDescriptorPool pool{};
+  VkDescriptorSet scene_set{};
+  VkPipelineLayout pipeline_layout{};
+  VkPipeline composite_pipeline{},bloom_pipeline{};
+  struct BloomTarget {Image image; VkFramebuffer framebuffer{}; VkDescriptorSet source{};};
+  std::array<BloomTarget,3> targets{};
+  VkExtent2D bloom_extent{};
+  [[nodiscard]] VkRenderPass make_pass(VkFormat depth_format);
+  [[nodiscard]] VkPipeline make_pipeline(VkShaderModule fragment,VkRenderPass pass);
+};
+
 // Presentation owns only drawable-sized resources, and rebuilds them without
 // touching persistent meshes, textures, descriptor layout or shader modules.
 struct Swapchain {
-  Swapchain(Device& owner,MeshPipeline& builder):gpu(owner),pipeline_builder(builder) {}
+  Swapchain(Device& owner,MeshPipeline& builder,HdrTarget& target):hdr(target),gpu(owner),pipeline_builder(builder) {}
   ~Swapchain();
   Swapchain(const Swapchain&)=delete;
   Swapchain& operator=(const Swapchain&)=delete;
@@ -128,6 +161,10 @@ struct Swapchain {
   // completed. Do not use the frame fence as proof of present completion.
   std::vector<VkSemaphore> rendered;
   bool recreate{true};
+  std::uint64_t generation{};
+  [[nodiscard]] VkRenderPass scene_pass() const noexcept {return hdr.enabled()?hdr.scene_pass:render_pass;}
+  [[nodiscard]] VkFramebuffer scene_framebuffer(std::uint32_t index) const {return hdr.enabled()?hdr.scene_framebuffer:framebuffers[index];}
+  HdrTarget& hdr;
 private:
   Device& gpu;
   MeshPipeline& pipeline_builder;
@@ -147,7 +184,7 @@ struct FrameSubmission {
   FrameSubmission(const FrameSubmission&)=delete;
   FrameSubmission& operator=(const FrameSubmission&)=delete;
   void init();
-  [[nodiscard]] FrameResult render(const Frame& frame,std::uint32_t width,std::uint32_t height);
+  [[nodiscard]] FrameResult render(const Frame& frame,std::uint32_t width,std::uint32_t height,const FrameLayers& layers);
 private:
   Device& gpu;
   Resources& resources;

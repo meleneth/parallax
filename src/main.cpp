@@ -115,7 +115,7 @@ std::vector<std::uint8_t> panels(std::array<std::uint8_t,3> base,std::array<std:
 }
 
 struct Options {
-  bool frozen{},perspective{},reverse{};
+  bool frozen{},perspective{},reverse{},hdr{};
   unsigned frames{};
 };
 Options options(int argc,char** argv) {
@@ -125,12 +125,13 @@ Options options(int argc,char** argv) {
     if(arg=="--inspect") settings.frozen=true;
     else if(arg=="--perspective") settings.perspective=true;
     else if(arg=="--reverse") settings.reverse=true;
+    else if(arg=="--hdr") settings.hdr=true;
     else if(arg=="--frames" && i+1<argc) {
       const std::string_view value=argv[++i];
       const auto result=std::from_chars(value.data(),value.data()+value.size(),settings.frames);
       if(result.ec!=std::errc{} || result.ptr!=value.data()+value.size() || settings.frames==0U)
         throw std::invalid_argument("--frames requires a positive integer");
-    } else throw std::invalid_argument("usage: parallax [--inspect] [--perspective] [--reverse] [--frames N]");
+    } else throw std::invalid_argument("usage: parallax [--inspect] [--perspective] [--reverse] [--hdr] [--frames N]");
   }
   return settings;
 }
@@ -139,6 +140,7 @@ void title(SDL_Window* window,const Options& settings,const char* device) {
   label+=settings.perspective?"Perspective":"Orthographic";
   label+=settings.frozen?" | frozen":" | running";
   label+=settings.reverse?" | reverse order":" | forward order";
+  label+=settings.hdr?" | HDR":" | direct";
   label+=" | P camera, Space freeze, R reorder, Esc quit | ";
   label+=device;
   (void)SDL_SetWindowTitle(window,label.c_str());
@@ -150,7 +152,11 @@ int gallery(Options settings) {
   const auto shader_folder=std::filesystem::path(PARALLAX_SHADER_DIRECTORY);
   const auto vertex_shader=load_spirv(shader_folder/"mesh.vert.spv");
   const auto fragment_shader=load_spirv(shader_folder/"mesh.frag.spv");
-  parallax::Renderer renderer({host.instance,host.surface,vertex_shader,fragment_shader});
+  const auto composite_vert=settings.hdr?load_spirv(shader_folder/"composite.vert.spv"):std::vector<std::uint32_t>{};
+  const auto composite_frag=settings.hdr?load_spirv(shader_folder/"composite.frag.spv"):std::vector<std::uint32_t>{};
+  const auto bloom_frag=settings.hdr?load_spirv(shader_folder/"bloom.frag.spv"):std::vector<std::uint32_t>{};
+  parallax::Renderer renderer({host.instance,host.surface,vertex_shader,fragment_shader,
+    {composite_vert,composite_frag,bloom_frag}});
   const Cube cube;
   const auto mesh=renderer.upload_mesh({cube.vertices,cube.indices});
   const auto blue_pixels=panels({65,112,163},{33,222,244});
